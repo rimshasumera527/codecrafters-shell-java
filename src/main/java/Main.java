@@ -1,5 +1,4 @@
 import java.io.File;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -57,20 +56,21 @@ public class Main {
                 if (executablePath != null) {
                     // Build the complete command array to execute
                     List<String> commandWithArgs = new ArrayList<>();
-                    // CRITICAL: Pass the command name itself as Arg #0, not the full path!
+                    
+                    // CRITICAL: Pass the base command name itself as Arg #0, not the full path
                     commandWithArgs.add(command); 
                     
                     for (int i = 1; i < tokens.length; i++) {
                         commandWithArgs.add(tokens[i]);
                     }
 
-                    // Run the external program
+                    // Run the external program cleanly
                     ProcessBuilder pb = new ProcessBuilder(commandWithArgs);
-                    pb.redirect some inheritIO(); // Redirects program outputs directly to our shell console
+                    pb.inheritIO(); // Connects target process stream directly to your console
                     
                     try {
                         Process process = pb.start();
-                        process.waitFor(); // Wait for the program to finish executing before prompting again
+                        process.waitFor(); // Wait for the program to finish before prompting again
                     } catch (Exception e) {
                         System.out.println(command + ": command not found");
                     }
