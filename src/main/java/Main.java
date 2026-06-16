@@ -26,15 +26,19 @@ public class Main {
                 continue;
             }
 
-            // 2. Check for stdout redirection ('>' or '1>')
-            String redirectFile = null;
+            // 2. Scan for redirection operators (stdout: '>', '1>' | stderr: '2>')
+            String redirectStdoutFile = null;
+            String redirectStderrFile = null;
             List<String> tokens = new ArrayList<>();
 
             for (int i = 0; i < rawTokens.size(); i++) {
                 String token = rawTokens.get(i);
                 if ((token.equals(">") || token.equals("1>")) && i + 1 < rawTokens.size()) {
-                    redirectFile = rawTokens.get(i + 1);
-                    i++; // Skip the filename token too
+                    redirectStdoutFile = rawTokens.get(i + 1);
+                    i++; // Skip filename token
+                } else if (token.equals("2>") && i + 1 < rawTokens.size()) {
+                    redirectStderrFile = rawTokens.get(i + 1);
+                    i++; // Skip filename token
                 } else {
                     tokens.add(token);
                 }
@@ -46,22 +50,28 @@ public class Main {
 
             String command = tokens.get(0);
 
-            // Set up redirection streams if requested
+            // Set up local stream redirection pointers for Builtins
             PrintStream originalOut = System.out;
+            PrintStream originalErr = System.err;
             PrintStream fileOut = null;
-            if (redirectFile != null) {
-                // Resolve the redirection file path relative to the current working directory
-                File file = Paths.get(System.getProperty("user.dir")).resolve(redirectFile).toFile();
-                // Ensure parent directories exist
-                if (file.getParentFile() != null) {
-                    file.getParentFile().mkdirs();
-                }
-                fileOut = new PrintStream(new FileOutputStream(file, false)); // false = overwrite
+            PrintStream fileErr = null;
+
+            if (redirectStdoutFile != null) {
+                File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStdoutFile).toFile();
+                if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                fileOut = new PrintStream(new FileOutputStream(file, false));
                 System.setOut(fileOut);
             }
 
+            if (redirectStderrFile != null) {
+                File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStderrFile).toFile();
+                if (file.getParentFile() != null) file.getParentFile().mkdirs();
+                fileErr = new PrintStream(new FileOutputStream(file, false));
+                System.setErr(fileErr);
+            }
+
             try {
-                // 3. Handle Builtins & Commands with active stdout interception
+                // 3. Handle Shell Builtins
                 if (command.equals("exit")) {
                     break;
                 }
@@ -95,7 +105,6 @@ public class Main {
                     if (targetDirectory.exists() && targetDirectory.isDirectory()) {
                         System.setProperty("user.dir", targetDirectory.getAbsolutePath());
                     } else {
-                        // Crucial: cd errors go to stderr, not stdout redirection!
                         System.err.println("cd: " + targetPathStr + ": No such file or directory");
                     }
                 }
@@ -122,7 +131,7 @@ public class Main {
                     }
                 }
 
-                // 4. Handle External Execution Redirection
+                // 4. Handle External Execution (e.g., ls, cat)
                 else {
                     String executablePath = getExecutablePath(command);
                     
@@ -130,15 +139,22 @@ public class Main {
                         ProcessBuilder pb = new ProcessBuilder(tokens);
                         pb.directory(new File(System.getProperty("user.dir")));
                         
-                        // If redirecting, hook the process stdout to the file, leave stderr on console inheritIO
-                        if (redirectFile != null) {
-                            File file = Paths.get(System.getProperty("user.dir")).resolve(redirectFile).toFile();
+                        // Handle Native ProcessBuilder Redirection
+                        if (redirectStdoutFile != null) {
+                            File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStdoutFile).toFile();
                             pb.redirectOutput(ProcessBuilder.Redirect.to(file));
-                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         } else {
-                            pb.inheritIO();
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
+
+                        if (redirectStderrFile != null) {
+                            File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStderrFile).toFile();
+                            pb.redirectError(ProcessBuilder.Redirect.to(file));
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         
                         try {
                             Process process = pb.start();
@@ -151,10 +167,14 @@ public class Main {
                     }
                 }
             } finally {
-                // 5. CRITICAL: Always clean up and reset System.out back to console terminal
+                // 5. Reset streams back to console terminal cleanly
                 if (fileOut != null) {
                     fileOut.close();
                     System.setOut(originalOut);
+                }
+                if (fileErr != null) {
+                    fileErr.close();
+                    System.setErr(originalErr);
                 }
             }
         }
