@@ -8,13 +8,25 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine();
 
-            // 1. Clean the input and check for the "exit" command FIRST
-            if (input.trim().equals("exit")) {
-                break; // Break the loop to exit the program immediately
+            // Clean the input to avoid issues with hidden trailing whitespaces
+            String trimmedInput = input.trim();
+
+            // 1. Check for the "exit" builtin
+            if (trimmedInput.equals("exit")) {
+                break;
             }
 
-            // 2. Only print "command not found" if it wasn't a builtin like exit
-            System.out.println(input + ": command not found");
+            // 2. Check for the "echo" builtin
+            else if (trimmedInput.startsWith("echo ")) {
+                // Extract everything after "echo " (index 5 onwards)
+                String arguments = trimmedInput.substring(5);
+                System.out.println(arguments);
+            }
+
+            // 3. Fallback for invalid commands
+            else {
+                System.out.println(input + ": command not found");
+            }
         }
     }
 }
