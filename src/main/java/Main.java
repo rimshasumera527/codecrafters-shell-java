@@ -18,7 +18,7 @@ public class Main {
                 continue;
             }
 
-            // Parse the command line safely, handling single quotes, double quotes, and whitespace
+            // Parse the command line safely, handling single/double quotes, backslashes, and whitespace
             List<String> tokens = parseCommandLine(trimmedInput);
             if (tokens.isEmpty()) {
                 continue;
@@ -33,7 +33,6 @@ public class Main {
 
             // 2. Handle "echo" Builtin
             else if (command.equals("echo")) {
-                // Join all arguments after the command with a single space
                 List<String> argsList = tokens.subList(1, tokens.size());
                 System.out.println(String.join(" ", argsList));
             }
@@ -91,7 +90,7 @@ public class Main {
                 }
             }
 
-            // 6. Handle External Program Execution
+            // 6. Handle External Program Execution (e.g., cat)
             else {
                 String executablePath = getExecutablePath(command);
                 
@@ -113,39 +112,46 @@ public class Main {
         }
     }
 
-    // Custom engine to parse arguments, supporting nested/adjacent single and double quotes
+    // Custom parsing engine expanded to handle backslash escaping outside quotes
     private static List<String> parseCommandLine(String input) {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
-        boolean hasContent = false; // Ensures empty quoted strings like "" or '' are recognized as tokens
+        boolean hasContent = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuotes) {
-                // Toggle single quotes only if we aren't inside double quotes
+            // Handle backslash escaping when completely outside of any quotes
+            if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                if (i + 1 < input.length()) {
+                    // Peek at the next character and consume it literally
+                    i++; 
+                    currentToken.append(input.charAt(i));
+                    hasContent = true;
+                } else {
+                    // Trailing backslash at the very end of the line
+                    currentToken.append(c);
+                    hasContent = true;
+                }
+            } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true;
             } else if (c == '"' && !inSingleQuotes) {
-                // Toggle double quotes only if we aren't inside single quotes
                 inDoubleQuotes = !inDoubleQuotes;
                 hasContent = true;
             } else if (Character.isWhitespace(c) && !inSingleQuotes && !inDoubleQuotes) {
-                // Whitespace acts as an argument splitter ONLY outside of both quote types
                 if (currentToken.length() > 0 || hasContent) {
                     tokens.add(currentToken.toString());
                     currentToken.setLength(0);
                     hasContent = false;
                 }
             } else {
-                // Character is treated literally (or safely enclosed in active quotes)
                 currentToken.append(c);
             }
         }
 
-        // Add the remaining last token block if present
         if (currentToken.length() > 0 || hasContent) {
             tokens.add(currentToken.toString());
         }
