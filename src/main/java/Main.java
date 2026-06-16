@@ -6,7 +6,7 @@ import java.util.List;
 
 public class Main {
     public static void main(String[] args) throws IOException {
-        // Flush standard output initially
+        // Clear standard output initially
         System.out.print("$ ");
         System.out.flush();
 
@@ -25,12 +25,11 @@ public class Main {
             if (ch == 9) {
                 String inputStr = currentInput.toString();
                 
-                // 1. Extract the partial filename prefix after the last space
+                // 1. Extract the text after the last space (the partial filename prefix)
                 int lastSpaceIndex = inputStr.lastIndexOf(' ');
                 String prefix = (lastSpaceIndex == -1) ? inputStr : inputStr.substring(lastSpaceIndex + 1);
-                String baseCommand = (lastSpaceIndex == -1) ? "" : inputStr.substring(0, lastSpaceIndex + 1);
 
-                // 2. Scan the current working directory
+                // 2. Scan the current working directory for matching files
                 File currentDir = new File(".");
                 File[] files = currentDir.listFiles();
                 List<String> matches = new ArrayList<>();
@@ -43,45 +42,45 @@ public class Main {
                     }
                 }
 
-                // 3. If there is exactly one match, autocomplete it
+                // 3. If there is exactly ONE match, autocomplete it
                 if (matches.size() == 1) {
                     String matchedFilename = matches.get(0);
-                    // Find what needs to be appended to the current user input
+                    
+                    // Deduce what part of the filename needs to be printed/appended
+                    // e.g., if prefix is "pear-" and file is "pear-8.txt", remaining is "8.txt "
                     String remainingPart = matchedFilename.substring(prefix.length()) + " ";
                     
-                    // Update our internal tracking string builder
+                    // Append it to our local input tracker
                     currentInput.append(remainingPart);
                     
-                    // Print the completion directly back to the terminal terminal screen
+                    // Directly echo the completed part back to the terminal
                     System.out.print(remainingPart);
                     System.out.flush();
                 } else {
-                    // For this stage, multiple or zero matches should ring a bell or do nothing.
-                    // The tester expects no textual modifications if it's ambiguous.
-                    System.out.print("\u0007"); // Optional: Standard terminal audio bell
+                    // 0 or multiple matches: match nothing or ring standard terminal bell
+                    System.out.print("\u0007");
                     System.out.flush();
                 }
                 continue;
             }
 
-            // Handle Newline / Enter Key (ASCII 10)
+            // Handle Enter/Newline Key (ASCII 10)
             if (ch == '\n') {
                 System.out.print("\n");
                 String commandLine = currentInput.toString().trim();
 
                 if (!commandLine.isEmpty()) {
-                    // Execute or process your commands here
                     processCommand(commandLine);
                 }
 
-                // Reset the buffer for the next prompt loop
+                // Reset buffer for the next prompt loop
                 currentInput.setLength(0);
                 System.out.print("$ ");
                 System.out.flush();
                 continue;
             }
 
-            // Echo standard character inputs back to the terminal screen and save them
+            // Echo regular characters back to terminal screen and append to input tracker
             currentInput.append((char) ch);
             System.out.print((char) ch);
             System.out.flush();
@@ -89,23 +88,16 @@ public class Main {
     }
 
     /**
-     * Placeholder method where you process your shell commands (e.g., exit, echo, type, cat).
+     * Standard built-in command execution block
      */
     private static void processCommand(String commandLine) {
         if (commandLine.equals("exit 0")) {
             System.exit(0);
-        }
-        
-        // Simple mock behavior execution for verification
-        if (commandLine.startsWith("cat ")) {
-            String filename = commandLine.substring(4).trim();
-            File file = new File(filename);
-            if (file.exists() && !file.isDirectory()) {
-                // You can add your existing logic to read and print file contents here
-                System.out.println("(Contents of " + filename + ")");
-            } else {
-                System.out.println("cat: " + filename + ": No such file or directory");
-            }
+        } else {
+            // Split up command execution safely depending on your previous stages
+            String[] parts = commandLine.split(" ", 2);
+            String command = parts[0];
+            System.out.println(command + ": command not found");
         }
     }
 }
