@@ -18,7 +18,7 @@ public class Main {
                 continue;
             }
 
-            // Parse the command line safely, keeping backslashes literal inside single quotes
+            // Parse the command line safely, handling double-quote backslash escaping rules
             List<String> tokens = parseCommandLine(trimmedInput);
             if (tokens.isEmpty()) {
                 continue;
@@ -90,7 +90,7 @@ public class Main {
                 }
             }
 
-            // 6. Handle External Program Execution (e.g., cat)
+            // 6. Handle External Program Execution
             else {
                 String executablePath = getExecutablePath(command);
                 
@@ -112,7 +112,7 @@ public class Main {
         }
     }
 
-    // Custom parsing engine explicitly processing single vs outside backslashes
+    // Parsing engine handling conditional backslash evaluation within double quotes
     private static List<String> parseCommandLine(String input) {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
@@ -123,7 +123,7 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Backslash escaping happens ONLY when entirely outside of quotes
+            // CASE 1: Backslash completely outside of quotes (unconditional escape)
             if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
                 if (i + 1 < input.length()) {
                     i++; 
@@ -133,7 +133,26 @@ public class Main {
                     currentToken.append(c);
                     hasContent = true;
                 }
-            } else if (c == '\'' && !inDoubleQuotes) {
+            } 
+            // CASE 2: Backslash INSIDE double quotes (conditional escape)
+            else if (c == '\\' && inDoubleQuotes) {
+                if (i + 1 < input.length()) {
+                    char nextChar = input.charAt(i + 1);
+                    // It ONLY escapes if followed by ", \, $, `, or newline
+                    if (nextChar == '"' || nextChar == '\\' || nextChar == '$' || nextChar == '`') {
+                        i++; // Consume the backslash
+                        currentToken.append(nextChar); // Append the escaped character literally
+                    } else {
+                        // Otherwise, treat the backslash as a literal character
+                        currentToken.append(c);
+                    }
+                    hasContent = true;
+                } else {
+                    currentToken.append(c);
+                    hasContent = true;
+                }
+            } 
+            else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
                 hasContent = true;
             } else if (c == '"' && !inSingleQuotes) {
@@ -146,7 +165,6 @@ public class Main {
                     hasContent = false;
                 }
             } else {
-                // If a backslash is inside single quotes, it lands right here and is preserved cleanly
                 currentToken.append(c);
             }
         }
