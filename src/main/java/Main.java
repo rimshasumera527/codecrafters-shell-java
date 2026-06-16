@@ -26,10 +26,11 @@ public class Main {
                 continue;
             }
 
-            // 2. Scan for redirection operators (>, 1>, 2>, >>, 1>>)
+            // 2. Scan for redirection operators (>, 1>, 2>, >>, 1>>, 2>>)
             String redirectStdoutFile = null;
             String redirectStderrFile = null;
-            boolean appendStdout = false; // Flag to track if we should append or overwrite stdout
+            boolean appendStdout = false;
+            boolean appendStderr = false; // Flag to track if we should append or overwrite stderr
             List<String> tokens = new ArrayList<>();
 
             for (int i = 0; i < rawTokens.size(); i++) {
@@ -38,18 +39,25 @@ public class Main {
                 // Check for stdout APPEND operators (>> or 1>>)
                 if ((token.equals(">>") || token.equals("1>>")) && i + 1 < rawTokens.size()) {
                     redirectStdoutFile = rawTokens.get(i + 1);
-                    appendStdout = true; // Mark as append mode!
+                    appendStdout = true;
                     i++; 
                 } 
                 // Check for stdout OVERWRITE operators (> or 1>)
                 else if ((token.equals(">") || token.equals("1>")) && i + 1 < rawTokens.size()) {
                     redirectStdoutFile = rawTokens.get(i + 1);
-                    appendStdout = false; // Mark as truncate/overwrite mode
+                    appendStdout = false;
                     i++; 
                 } 
-                // Check for stderr redirection (2>)
+                // Check for stderr APPEND operator (2>>)
+                else if (token.equals("2>>") && i + 1 < rawTokens.size()) {
+                    redirectStderrFile = rawTokens.get(i + 1);
+                    appendStderr = true; // Mark as append mode!
+                    i++;
+                }
+                // Check for stderr OVERWRITE operator (2>)
                 else if (token.equals("2>") && i + 1 < rawTokens.size()) {
                     redirectStderrFile = rawTokens.get(i + 1);
+                    appendStderr = false; // Mark as overwrite mode
                     i++; 
                 } 
                 else {
@@ -72,8 +80,6 @@ public class Main {
             if (redirectStdoutFile != null) {
                 File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStdoutFile).toFile();
                 if (file.getParentFile() != null) file.getParentFile().mkdirs();
-                
-                // Use the appendStdout boolean: true = append content, false = overwrite content
                 fileOut = new PrintStream(new FileOutputStream(file, appendStdout));
                 System.setOut(fileOut);
             }
@@ -81,7 +87,8 @@ public class Main {
             if (redirectStderrFile != null) {
                 File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStderrFile).toFile();
                 if (file.getParentFile() != null) file.getParentFile().mkdirs();
-                fileErr = new PrintStream(new FileOutputStream(file, false));
+                // Use the appendStderr boolean: true = append content, false = overwrite content
+                fileErr = new PrintStream(new FileOutputStream(file, appendStderr));
                 System.setErr(fileErr);
             }
 
@@ -158,7 +165,7 @@ public class Main {
                         if (redirectStdoutFile != null) {
                             File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStdoutFile).toFile();
                             if (appendStdout) {
-                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file)); // Native append wrapper
+                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.to(file));
                             }
@@ -168,7 +175,11 @@ public class Main {
 
                         if (redirectStderrFile != null) {
                             File file = Paths.get(System.getProperty("user.dir")).resolve(redirectStderrFile).toFile();
-                            pb.redirectError(ProcessBuilder.Redirect.to(file));
+                            if (appendStderr) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(file)); // Native append error wrapper
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.to(file));
+                            }
                         } else {
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }
