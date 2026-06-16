@@ -6,7 +6,7 @@ import java.util.List;
 
 public class Main {
     public static void main(String[] args) throws IOException {
-        // Clear standard output initially
+        // Render the initial shell prompt
         System.out.print("$ ");
         System.out.flush();
 
@@ -25,11 +25,11 @@ public class Main {
             if (ch == 9) {
                 String inputStr = currentInput.toString();
                 
-                // 1. Extract the text after the last space (the partial filename prefix)
+                // 1. Extract the partial filename token after the last space
                 int lastSpaceIndex = inputStr.lastIndexOf(' ');
                 String prefix = (lastSpaceIndex == -1) ? inputStr : inputStr.substring(lastSpaceIndex + 1);
 
-                // 2. Scan the current working directory for matching files
+                // 2. Scan the current working directory for target files
                 File currentDir = new File(".");
                 File[] files = currentDir.listFiles();
                 List<String> matches = new ArrayList<>();
@@ -42,45 +42,46 @@ public class Main {
                     }
                 }
 
-                // 3. If there is exactly ONE match, autocomplete it
+                // 3. Autocomplete only if there is exactly ONE clear match
                 if (matches.size() == 1) {
                     String matchedFilename = matches.get(0);
                     
-                    // Deduce what part of the filename needs to be printed/appended
-                    // e.g., if prefix is "pear-" and file is "pear-8.txt", remaining is "8.txt "
+                    // Deduce the string segment left to be typed
                     String remainingPart = matchedFilename.substring(prefix.length()) + " ";
                     
-                    // Append it to our local input tracker
+                    // Register the completion tracking internally
                     currentInput.append(remainingPart);
                     
-                    // Directly echo the completed part back to the terminal
+                    // Flush the completion directly out to the runner interface
                     System.out.print(remainingPart);
                     System.out.flush();
                 } else {
-                    // 0 or multiple matches: match nothing or ring standard terminal bell
+                    // Ambiguous or 0 results -> ring terminal bell alert
                     System.out.print("\u0007");
                     System.out.flush();
                 }
                 continue;
             }
 
-            // Handle Enter/Newline Key (ASCII 10)
-            if (ch == '\n') {
+            // Handle Newline / Carriage Return Execution (ASCII 10 or 13)
+            if (ch == '\n' || ch == '\r') {
                 System.out.print("\n");
+                System.out.flush();
+                
                 String commandLine = currentInput.toString().trim();
 
                 if (!commandLine.isEmpty()) {
                     processCommand(commandLine);
                 }
 
-                // Reset buffer for the next prompt loop
+                // Clean the buffer sequence for the next line execution
                 currentInput.setLength(0);
                 System.out.print("$ ");
                 System.out.flush();
                 continue;
             }
 
-            // Echo regular characters back to terminal screen and append to input tracker
+            // Echo typical keystroke inputs
             currentInput.append((char) ch);
             System.out.print((char) ch);
             System.out.flush();
@@ -88,13 +89,12 @@ public class Main {
     }
 
     /**
-     * Standard built-in command execution block
+     * Handles routing commands or emitting errors when they are missing.
      */
     private static void processCommand(String commandLine) {
         if (commandLine.equals("exit 0")) {
             System.exit(0);
         } else {
-            // Split up command execution safely depending on your previous stages
             String[] parts = commandLine.split(" ", 2);
             String command = parts[0];
             System.out.println(command + ": command not found");
