@@ -18,7 +18,7 @@ public class Main {
                 continue;
             }
 
-            // Parse the command line safely, handling single/double quotes, backslashes, and whitespace
+            // Parse the command line safely, keeping backslashes literal inside single quotes
             List<String> tokens = parseCommandLine(trimmedInput);
             if (tokens.isEmpty()) {
                 continue;
@@ -112,7 +112,7 @@ public class Main {
         }
     }
 
-    // Custom parsing engine expanded to handle backslash escaping outside quotes
+    // Custom parsing engine explicitly processing single vs outside backslashes
     private static List<String> parseCommandLine(String input) {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
@@ -123,15 +123,13 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Handle backslash escaping when completely outside of any quotes
+            // Backslash escaping happens ONLY when entirely outside of quotes
             if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
                 if (i + 1 < input.length()) {
-                    // Peek at the next character and consume it literally
                     i++; 
                     currentToken.append(input.charAt(i));
                     hasContent = true;
                 } else {
-                    // Trailing backslash at the very end of the line
                     currentToken.append(c);
                     hasContent = true;
                 }
@@ -148,6 +146,7 @@ public class Main {
                     hasContent = false;
                 }
             } else {
+                // If a backslash is inside single quotes, it lands right here and is preserved cleanly
                 currentToken.append(c);
             }
         }
