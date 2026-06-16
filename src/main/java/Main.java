@@ -18,9 +18,13 @@ public class Main {
                 continue;
             }
 
-            // Split the input into the command and its arguments safely
-            String[] tokens = trimmedInput.split("\\s+");
-            String command = tokens[0];
+            // Parse the command line safely, handling single quotes and whitespace
+            List<String> tokens = parseCommandLine(trimmedInput);
+            if (tokens.isEmpty()) {
+                continue;
+            }
+            
+            String command = tokens.get(0);
 
             // 1. Handle "exit" Builtin
             if (command.equals("exit")) {
@@ -29,8 +33,9 @@ public class Main {
 
             // 2. Handle "echo" Builtin
             else if (command.equals("echo")) {
-                String arguments = trimmedInput.substring(4).trim();
-                System.out.println(arguments);
+                // For echo, join all arguments after the command with a single space
+                List<String> argsList = tokens.subList(1, tokens.size());
+                System.out.println(String.join(" ", argsList));
             }
 
             // 3. Handle "pwd" Builtin
@@ -41,7 +46,7 @@ public class Main {
 
             // 4. Handle "cd" Builtin
             else if (command.equals("cd")) {
-                String targetPathStr = trimmedInput.substring(2).trim();
+                String targetPathStr = tokens.size() > 1 ? tokens.get(1) : "~";
 
                 // Handle the home directory shortcut (~)
                 if (targetPathStr.equals("~") || targetPathStr.startsWith("~" + File.separator) || targetPathStr.startsWith("~/")) {
@@ -53,12 +58,10 @@ public class Main {
                     }
                 }
 
-                // Resolve path cleanly (handles relative tracks like `./` and `../`)
                 Path currentDir = Paths.get(System.getProperty("user.dir"));
                 Path targetPath = currentDir.resolve(targetPathStr).normalize();
                 File targetDirectory = targetPath.toFile();
 
-                // Verify the directory exists and is a directory before changing
                 if (targetDirectory.exists() && targetDirectory.isDirectory()) {
                     System.setProperty("user.dir", targetDirectory.getAbsolutePath());
                 } else {
@@ -68,13 +71,16 @@ public class Main {
 
             // 5. Handle "type" Builtin
             else if (command.equals("type")) {
-                String commandToCheck = trimmedInput.substring(4).trim();
+                if (tokens.size() < 2) {
+                    continue;
+                }
+                String commandToCheck = tokens.get(1);
                 
                 if (commandToCheck.equals("echo") || 
                     commandToCheck.equals("exit") || 
                     commandToCheck.equals("type") ||
                     commandToCheck.equals("pwd")  ||
-                    commandToCheck.equals("cd")) { // Updated to include cd
+                    commandToCheck.equals("cd")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
                     String executablePath = getExecutablePath(commandToCheck);
@@ -91,16 +97,7 @@ public class Main {
                 String executablePath = getExecutablePath(command);
                 
                 if (executablePath != null) {
-                    List<String> commandWithArgs = new ArrayList<>();
-                    commandWithArgs.add(command); 
-                    
-                    for (int i = 1; i < tokens.length; i++) {
-                        commandWithArgs.add(tokens[i]);
-                    }
-
-                    ProcessBuilder pb = new ProcessBuilder(commandWithArgs);
-                    
-                    // CRITICAL: Ensure external programs run inside our mutated working directory!
+                    ProcessBuilder pb = new ProcessBuilder(tokens);
                     pb.directory(new File(System.getProperty("user.dir")));
                     pb.inheritIO(); 
                     
@@ -111,10 +108,44 @@ public class Main {
                         System.out.println(command + ": command not found");
                     }
                 } else {
-                    System.out.println(input + ": command not found");
+                    System.out.println(command + ": command not found");
                 }
             }
         }
+    }
+
+    // Helper method to parse arguments while respecting single quotes
+    private static List<String> parseCommandLine(String input) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean hasContent = false; // Tracks if an argument has content (even if empty like '')
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                hasContent = true; // Mark that we found characters (handles matching adjacent strings)
+            } else if (Character.isWhitespace(c) && !inSingleQuotes) {
+                // If we hit whitespace outside of quotes, terminate the current token if it exists
+                if (currentToken.length() > 0 || hasContent) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                    hasContent = false;
+                }
+            } else {
+                // Regular character or whitespace enclosed inside single quotes
+                currentToken.append(c);
+            }
+        }
+
+        // Add the trailing final token if present
+        if (currentToken.length() > 0 || hasContent) {
+            tokens.add(currentToken.toString());
+        }
+
+        return tokens;
     }
 
     private static String getExecutablePath(String command) {
