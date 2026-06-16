@@ -7,23 +7,31 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String input = scanner.nextLine();
-
-            // Clean the input to avoid issues with hidden trailing whitespaces
             String trimmedInput = input.trim();
 
-            // 1. Check for the "exit" builtin
             if (trimmedInput.equals("exit")) {
                 break;
             }
 
-            // 2. Check for the "echo" builtin
             else if (trimmedInput.startsWith("echo ")) {
-                // Extract everything after "echo " (index 5 onwards)
                 String arguments = trimmedInput.substring(5);
                 System.out.println(arguments);
             }
 
-            // 3. Fallback for invalid commands
+            // --- New "type" builtin implementation ---
+            else if (trimmedInput.startsWith("type ")) {
+                String commandToCheck = trimmedInput.substring(5).trim();
+                
+                // Check if the command is one of our known builtins
+                if (commandToCheck.equals("echo") || 
+                    commandToCheck.equals("exit") || 
+                    commandToCheck.equals("type")) {
+                    System.out.println(commandToCheck + " is a shell builtin");
+                } else {
+                    System.out.println(commandToCheck + ": not found");
+                }
+            }
+
             else {
                 System.out.println(input + ": command not found");
             }
